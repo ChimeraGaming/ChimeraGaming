@@ -1,0 +1,68 @@
+import math, random, html, datetime
+from pathlib import Path
+from featured import api
+from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
+E=html.escape
+USER='ChimeraGaming'
+
+def draw(user,repos,pins,weeks,languages,shown):
+    r=random.Random(42); W=1200; H=1080
+    a=[f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}">', '''<defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="#020617"/><stop offset=".55" stop-color="#123849"/><stop offset="1" stop-color="#071421"/></linearGradient><linearGradient id="aur" x2="0" y2="1"><stop stop-color="#a78bfa" stop-opacity="0"/><stop offset=".45" stop-color="#44ffbf" stop-opacity=".7"/><stop offset="1" stop-color="#13bfae" stop-opacity="0"/></linearGradient><linearGradient id="snow" x2="0" y2="1"><stop stop-color="#e3f5ff"/><stop offset="1" stop-color="#314c65"/></linearGradient><clipPath id="clip"><rect width="1200" height="1080" rx="28"/></clipPath></defs><g clip-path="url(#clip)"><rect width="1200" height="1080" fill="url(#sky)"/>''']
+    def add(s): a.append(s)
+    def text(x,y,s,size=22,color='#e6f5ff',anchor='start',weight='normal'):
+        add(f'<text x="{x}" y="{y}" font-family="Arial,sans-serif" font-size="{size}" fill="{color}" text-anchor="{anchor}" font-weight="{weight}">{E(str(s))}</text>')
+    for i in range(30):
+        add(f'<path d="M-100 {100+i*4} Q240 {-180+i*7} 590 {130+i*5} T1300 {50+i*5} L1300 {220+i*5} Q900 {420+i*4} 570 {280+i*4} T-100 {310+i*4}Z" fill="url(#aur)" opacity=".055"><animateTransform attributeName="transform" type="translate" values="0 0;35 15;0 0" dur="{14+i%7}s" repeatCount="indefinite"/></path>')
+    for layer in range(4):
+        pts=[(x, 680+layer*85-r.randrange(30,230)) for x in range(-30,1260,35)]
+        add('<path d="M'+ ' L'.join(f'{x} {y}' for x,y in pts)+ ' L1260 1080 L-30 1080Z" fill="url(#snow)" opacity=".35"/>')
+        for j in range(len(pts)-1):
+            x,y=pts[j]; xx,yy=pts[j+1]; add(f'<path d="M{x} {y} L{xx} {yy} L{x+20} {y+130}Z" fill="{r.choice(["#c6e1ef","#34546e","#7194ad"])}" opacity=".28"/>')
+    for i in range(170):
+        x=r.randrange(W); y=r.randrange(H); rad=r.uniform(.6,2.6); d=r.randrange(12,35)
+        add(f'<circle cx="{x}" cy="{y}" r="{rad:.1f}" fill="#effaff" opacity=".55"><animateTransform attributeName="transform" type="translate" values="0 -1080;25 1080" dur="{d}s" begin="-{r.randrange(d)}s" repeatCount="indefinite"/></circle>')
+    def panel(y,h): add(f'<rect x="42" y="{y}" width="1116" height="{h}" rx="20" fill="#071523" fill-opacity=".83" stroke="#7bdaca" stroke-opacity=".4"/>')
+    text(600,65,USER,42,anchor='middle',weight='bold'); text(600,100,'Just making things that I want to make.',23,anchor='middle')
+    for x,label,n,icon in [(320,'Stars',sum(v['stargazers_count'] for v in repos),'star'),(600,'Repositories',len(repos),'repo'),(880,'Followers',user['followers'],'people')]:
+        if icon=='star': add(f'<path transform="translate({x-60} 120)" d="M12 0 16 9 26 10 18 17 20 27 12 22 3 27 5 17 -2 10 8 9Z" fill="#f2cc60"/>')
+        elif icon=='repo': add(f'<rect x="{x-60}" y="120" width="22" height="27" rx="3" fill="none" stroke="#9ce8da" stroke-width="3"/>')
+        else: add(f'<g fill="none" stroke="#9ce8da" stroke-width="3"><circle cx="{x-48}" cy="127" r="7"/><path d="M{x-60} 147 Q{x-60} 133 {x-48} 135 Q{x-36} 133 {x-36} 147"/></g>')
+        text(x,145,f'{n:,}',32,anchor='middle',weight='bold'); text(x,172,label,19,anchor='middle')
+    panel(195,310); text(600,232,'Contribution Activity',28,'#a6f4e0','middle','bold')
+    maximum=max((d['contributionCount'] for w in weeks for d in w['contributionDays']),default=1) or 1
+    for x,w in enumerate(weeks):
+        for d in w['contributionDays']:
+            y=d['weekday']; n=d['contributionCount']; px=155+x*16-y*9; py=280+x*2.7+y*8; h=0 if not n else 5+52*math.sqrt(n/maximum); c='#28454c' if not n else '#65e6aa'
+            add(f'<g transform="translate({px} {py})"><path d="M0 {-h} 15 {-h-4} 24 {-h+1} 9 {-h+5}Z" fill="{c}"/><path d="M0 {-h} 9 {-h+5} 9 5 0 0Z" fill="#247a58"/><path d="M9 {-h+5} 24 {-h+1} 24 1 9 5Z" fill="#10543f"/></g>')
+    text(600,480,f'{sum(d["contributionCount"] for w in weeks for d in w["contributionDays"]):,} contributions · Past year',20,anchor='middle')
+    panel(520,220); text(600,555,f'Languages · Smali [{"Shown" if shown else "Hidden"}]',26,'#a6f4e0','middle','bold')
+    ls=Counter(languages); 
+    if not shown: ls.pop('Smali',None)
+    total=sum(ls.values()); top=ls.most_common(7); other=total-sum(v for _,v in top)
+    if other: top.append(('Other',other))
+    colors=['#75c8ef','#e5b86c','#a9a2ff','#5be2b2','#f0d96b','#e9a3c6','#8fa7ce','#9aa9b8']; x=80
+    for i,(name,v) in enumerate(top):
+        width=1040*v/total; add(f'<rect x="{x}" y="575" width="{width}" height="12" fill="{colors[i]}"/>'); x+=width
+        xx=85+(i%2)*550; yy=620+(i//2)*29; add(f'<circle cx="{xx}" cy="{yy-6}" r="6" fill="{colors[i]}"/>'); text(xx+17,yy,name,20); text(xx+490,yy,f'{100*v/total:.2f}%',20,anchor='end')
+    if not total: text(600,635,'No language data',20,anchor='middle')
+    panel(755,285); text(600,791,'Featured Projects',28,'#a6f4e0','middle','bold'); text(85,826,'LICENSE',17); text(320,826,'PROJECT',17); text(1100,826,'★',22,'#f2cc60','end')
+    for i,p in enumerate(pins):
+        y=857+i*29; info=p.get('licenseInfo') or {}; label=info.get('spdxId') or 'No License'; label='Custom License' if label=='NOASSERTION' else label
+        text(85,y,label,19); text(320,y,p['name'],20,'#a6f4e0'); text(1100,y,p['stargazerCount'],20,'#f2cc60','end')
+    add('</g></svg>'); return ''.join(a)
+
+def main():
+    user=api('https://api.github.com/users/'+USER); repos=[]; page=1
+    while True:
+        batch=api(f'https://api.github.com/users/{USER}/repos?type=owner&per_page=100&page={page}'); repos+=batch
+        if len(batch)<100: break
+        page+=1
+    query='query { user(login:"ChimeraGaming") { contributionsCollection { contributionCalendar { weeks { contributionDays { weekday contributionCount } } } } pinnedItems(first:6,types:[REPOSITORY]) { nodes { ... on Repository { name nameWithOwner url isPrivate stargazerCount licenseInfo { spdxId name } defaultBranchRef { name } } } } } }'
+    result=api('https://api.github.com/graphql',{'query':query})
+    if result.get('errors'): raise RuntimeError(result['errors'])
+    data=result['data']['user']; pins=[p for p in data['pinnedItems']['nodes'] if not p['isPrivate']]; weeks=data['contributionsCollection']['contributionCalendar']['weeks']; languages=Counter()
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        for lang in pool.map(lambda p:api(p['languages_url']),repos): languages.update(lang)
+    for shown in (False,True): Path('arctic-'+('shown' if shown else 'hidden')+'.svg').write_text(draw(user,repos,pins,weeks,languages,shown),encoding='utf-8')
+if __name__=='__main__': main()
