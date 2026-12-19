@@ -19,6 +19,7 @@ jobs:
         run: |
           python3 .github/scripts/card.py
           python3 .github/scripts/featured.py
+          python3 .github/scripts/cache.py
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git rm --ignore-unmatch arctic-top.svg arctic-projects.svg arctic-hidden.svg arctic-shown.svg
