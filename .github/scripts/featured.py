@@ -36,16 +36,24 @@ def render(nodes):
             license_cell = "No License Detected"
         rows.append(f"| {license_cell} | [{name}]({url}) | [★ {repo['stargazerCount']}]({url}/stargazers) |")
     if len(rows) == 2:
-        rows.append("| - | No public pinned repositories | - |")
+        rows.append("| - | No public repositories | - |")
     return "\n".join(rows)
 
 
+def top_projects(repos):
+    public = [r for r in repos if not r.get('private')]
+    return [dict(name=r['name'], nameWithOwner=r['full_name'], url=r['html_url'], isPrivate=False, stargazerCount=r['stargazers_count'], licenseInfo={'spdxId':r['license'].get('spdx_id'), 'name':r['license'].get('name')} if r.get('license') else None, defaultBranchRef={'name':r['default_branch']}) for r in sorted(public,key=lambda r:(-r['stargazers_count'],r['name'].casefold()))[:6]]
+
+
 def main():
-    query = """query { user(login: "ChimeraGaming") { pinnedItems(first: 6, types: [REPOSITORY]) { nodes { ... on Repository { name nameWithOwner url isPrivate stargazerCount licenseInfo { spdxId name } defaultBranchRef { name } } } } } }"""
-    result = api("https://api.github.com/graphql", {"query": query})
-    if result.get("errors"):
-        raise RuntimeError(result["errors"])
-    nodes = result["data"]["user"]["pinnedItems"]["nodes"]
+    repos=[]
+    page=1
+    while True:
+        batch=api(f'https://api.github.com/users/ChimeraGaming/repos?type=owner&per_page=100&page={page}')
+        repos.extend(r for r in batch if not r.get('private'))
+        if len(batch)<100: break
+        page+=1
+    nodes=top_projects(repos)
     for repo in nodes:
         if repo.get("isPrivate"):
             continue
@@ -62,7 +70,7 @@ def main():
     page = 1
     while True:
         batch = api(f"https://api.github.com/users/ChimeraGaming/repos?type=owner&per_page=100&page={page}")
-        repos.extend(batch)
+        repos.extend(r for r in batch if not r.get("private"))
         if len(batch) < 100:
             break
         page += 1

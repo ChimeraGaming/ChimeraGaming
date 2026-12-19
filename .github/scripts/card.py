@@ -1,6 +1,6 @@
 import math, random, html, datetime
 from pathlib import Path
-from featured import api
+from featured import api, top_projects
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 E=html.escape
@@ -22,7 +22,7 @@ def draw(user,repos,pins,weeks,languages,shown):
     for i in range(170):
         x=r.randrange(W); y=r.randrange(H); rad=r.uniform(.6,2.6); d=r.randrange(12,35)
         add(f'<circle cx="{x}" cy="{y}" r="{rad:.1f}" fill="#effaff" opacity=".55"><animateTransform attributeName="transform" type="translate" values="0 -1080;25 1080" dur="{d}s" begin="-{r.randrange(d)}s" repeatCount="indefinite"/></circle>')
-    def panel(y,h): add(f'<rect x="42" y="{y}" width="1116" height="{h}" rx="20" fill="#071523" fill-opacity=".83" stroke="#7bdaca" stroke-opacity=".4"/>')
+    def panel(y,h): add(f'<rect x="42" y="{y}" width="1116" height="{h}" rx="0" fill="#071523" fill-opacity="0"/>')
     text(600,65,USER,42,anchor='middle',weight='bold'); text(600,100,'Just making things that I want to make.',23,anchor='middle')
     for x,label,n,icon in [(320,'Stars',sum(v['stargazers_count'] for v in repos),'star'),(600,'Repositories',len(repos),'repo'),(880,'Followers',user['followers'],'people')]:
         if icon=='star': add(f'<path transform="translate({x-60} 120)" d="M12 0 16 9 26 10 18 17 20 27 12 22 3 27 5 17 -2 10 8 9Z" fill="#f2cc60"/>')
@@ -33,7 +33,7 @@ def draw(user,repos,pins,weeks,languages,shown):
     maximum=max((d['contributionCount'] for w in weeks for d in w['contributionDays']),default=1) or 1
     for x,w in enumerate(weeks):
         for d in w['contributionDays']:
-            y=d['weekday']; n=d['contributionCount']; px=155+x*16-y*9; py=280+x*2.7+y*8; h=0 if not n else 5+52*math.sqrt(n/maximum); c='#28454c' if not n else '#65e6aa'
+            y=d['weekday']; n=d['contributionCount']; px=115+x*(1030/max(1,len(weeks)-1))-y*9; py=285+x*2.7+y*8; h=0 if not n else 5+52*math.sqrt(n/maximum); c='#28454c' if not n else '#65e6aa'
             add(f'<g transform="translate({px} {py})"><path d="M0 {-h} 15 {-h-4} 24 {-h+1} 9 {-h+5}Z" fill="{c}"/><path d="M0 {-h} 9 {-h+5} 9 5 0 0Z" fill="#247a58"/><path d="M9 {-h+5} 24 {-h+1} 24 1 9 5Z" fill="#10543f"/></g>')
     text(600,480,f'{sum(d["contributionCount"] for w in weeks for d in w["contributionDays"]):,} contributions · Past year',20,anchor='middle')
     panel(520,220); text(600,555,f'Languages · Smali [{"Shown" if shown else "Hidden"}]',26,'#a6f4e0','middle','bold')
@@ -41,7 +41,7 @@ def draw(user,repos,pins,weeks,languages,shown):
     if not shown: ls.pop('Smali',None)
     total=sum(ls.values()); top=ls.most_common(7); other=total-sum(v for _,v in top)
     if other: top.append(('Other',other))
-    colors=['#75c8ef','#e5b86c','#a9a2ff','#5be2b2','#f0d96b','#e9a3c6','#8fa7ce','#9aa9b8']; x=80
+    palette={'Java':'#b07219','Lua':'#5555ae','Python':'#3572a5','JavaScript':'#f1e05a','PowerShell':'#5391fe','Kotlin':'#a97bff','CSS':'#663399','Smali':'#dce4e9','Shell':'#89e051'}; colors=[palette.get(n,'#91b9c8') for n,v in top]; x=80
     for i,(name,v) in enumerate(top):
         width=1040*v/total; add(f'<rect x="{x}" y="575" width="{width}" height="12" fill="{colors[i]}"/>'); x+=width
         xx=85+(i%2)*550; yy=620+(i//2)*29; add(f'<circle cx="{xx}" cy="{yy-6}" r="6" fill="{colors[i]}"/>'); text(xx+17,yy,name,20); text(xx+490,yy,f'{100*v/total:.2f}%',20,anchor='end')
@@ -58,11 +58,16 @@ def main():
         batch=api(f'https://api.github.com/users/{USER}/repos?type=owner&per_page=100&page={page}'); repos+=batch
         if len(batch)<100: break
         page+=1
-    query='query { user(login:"ChimeraGaming") { contributionsCollection { contributionCalendar { weeks { contributionDays { weekday contributionCount } } } } pinnedItems(first:6,types:[REPOSITORY]) { nodes { ... on Repository { name nameWithOwner url isPrivate stargazerCount licenseInfo { spdxId name } defaultBranchRef { name } } } } } }'
+    query='query { user(login:"ChimeraGaming") { contributionsCollection { contributionCalendar { weeks { contributionDays { weekday contributionCount } } } } } }'
     result=api('https://api.github.com/graphql',{'query':query})
     if result.get('errors'): raise RuntimeError(result['errors'])
-    data=result['data']['user']; pins=[p for p in data['pinnedItems']['nodes'] if not p['isPrivate']]; weeks=data['contributionsCollection']['contributionCalendar']['weeks']; languages=Counter()
+    data=result['data']['user']; repos=[p for p in repos if not p.get('private')]; pins=top_projects(repos); weeks=data['contributionsCollection']['contributionCalendar']['weeks']; languages=Counter()
     with ThreadPoolExecutor(max_workers=4) as pool:
         for lang in pool.map(lambda p:api(p['languages_url']),repos): languages.update(lang)
-    for shown in (False,True): Path('arctic-'+('shown' if shown else 'hidden')+'.svg').write_text(draw(user,repos,pins,weeks,languages,shown),encoding='utf-8')
+    for shown in (False,True):
+        svg=draw(user,repos,pins,weeks,languages,shown)
+        parts=[('card',0,1080)] if not shown else [('languages',520,220)]
+        for name,y,h in parts:
+            part=svg.replace('height="1080" viewBox="0 0 1200 1080"',f'height="{h}" viewBox="0 {y} 1200 {h}"',1)
+            Path(f'arctic-{name}.svg').write_text(part,encoding='utf-8')
 if __name__=='__main__': main()
