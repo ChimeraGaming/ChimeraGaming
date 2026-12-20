@@ -1,8 +1,8 @@
-<div align="center"><img src="https://raw.githubusercontent.com/ChimeraGaming/ChimeraGaming/main/arctic-card.svg?v=c6f0f6369ac494bc" width="100%" alt="Arctic dashboard, full-year contributions, languages excluding Smali and featured projects"></div>
+<div align="center"><img src="https://raw.githubusercontent.com/ChimeraGaming/ChimeraGaming/main/arctic-card.svg?v=f45c8e32c19e9381" width="100%" alt="Arctic dashboard, full-year contributions, languages excluding Smali and featured projects"></div>
 
 <details>
 <summary>Show Smali</summary>
-<img src="https://raw.githubusercontent.com/ChimeraGaming/ChimeraGaming/main/arctic-languages.svg?v=42c4d5cb7b84d251" width="100%" alt="All languages including Smali">
+<img src="https://raw.githubusercontent.com/ChimeraGaming/ChimeraGaming/main/arctic-languages.svg?v=5b3dde5bc6321da6" width="100%" alt="All languages including Smali">
 </details>
 
 <p align="center"><a href="https://www.ModdedInTheValley.com"><img src="./assets/website.svg" width="20" alt=""> Website</a> · <a href="https://github.com/ChimeraGaming?tab=repositories"><img src="./assets/repositories.svg" width="20" alt=""> Repositories</a> · <a href="https://github.com/ChimeraGaming?tab=followers"><img src="./assets/followers.svg" width="20" alt=""> Followers</a></p>
